@@ -433,6 +433,16 @@ export class DuelScreen {
     if (!this.canAct || side !== 0) return;
     // Acting with a card already on the field.
     if (!card) return;
+    // Battle Phase: pick one of your own monsters as the attacker. Clicking the same
+    // monster again puts the selection away.
+    if (this.duel.phase === 'battle' && card.faceUp && this.duel.canAttack(slot)) {
+      if (this.sel?.kind === 'attack' && this.sel.slot === slot) this.sel = null;
+      else {
+        this.sel = { kind: 'attack', slot };
+        this.showHint('Choose an attack target.');
+      }
+      return;
+    }
     if (!card.faceUp) {
       if (this.duel.flipSummon(slot)) this.sel = null;
       else this.showHint('It cannot be flipped right now.');

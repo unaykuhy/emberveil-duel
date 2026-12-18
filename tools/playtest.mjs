@@ -33,10 +33,10 @@ const state = () => page.evaluate(() => {
     lp: d.players.map((p) => p.lp),
     hand: d.players[0].hand.map((c) => c.defId),
     pending: d.pending ? { type: d.pending.type, options: (d.pending.options ?? []).length, count: d.pending.count } : null,
-    sel: s.sel ? { kind: s.sel.kind, targetKind: s.sel.targetKind ?? null, needed: s.sel.needed ?? 0, slots: s.sel.slots?.length ?? 0, cardKind: s.sel.card ? (s.sel.card.kind ?? null) : null } : null,
+    sel: s.sel ? { kind: s.sel.kind, targetKind: s.sel.targetKind ?? null, needed: s.sel.needed ?? 0, slots: s.sel.slots?.length ?? 0, cardKind: s.sel.card ? (s.sel.card.kind ?? null) : null, cardDef: s.sel.card?.defId ?? null } : null,
     hits: s.hits.map((h) => ({
       kind: h.kind, side: h.side ?? null, slot: h.slot ?? null, zone: h.zone ?? null,
-      card: h.card ? { defId: h.card.defId, faceUp: h.card.faceUp, position: h.card.position, hasAttacked: h.card.hasAttacked } : null,
+      card: h.card ? { defId: h.card.defId, faceUp: h.card.faceUp, position: h.card.position, hasAttacked: h.card.hasAttacked, summonedTurn: h.card.summonedTurn ?? null } : null,
       phase: h.phase ?? null,
       rect: { x: h.rect.x, y: h.rect.y, w: h.rect.w, h: h.rect.h },
     })),
@@ -55,6 +55,9 @@ const click = async (pred) => {
 
 let steps = 0;
 const actions = [];
+// Cards this main phase proved unplayable (a condition the driver cannot read), so it
+// stops re-selecting them and moves on to the next card in hand.
+let handSkip = new Set();
 for (let i = 0; i < 400; i += 1) {
   const s = await state();
   if (s.winner !== null && s.winner !== undefined) break;
@@ -75,14 +78,28 @@ for (let i = 0; i < 400; i += 1) {
   }
   if (s.active !== 0 || !s.canAct) { await page.waitForTimeout(120); continue; }
   if (s.sel?.kind === 'hand') {
-    // Put the selected card into the first legal empty zone.
-    const card = s.hand.find((id) => true);
-    const isMonster = s.hits.some((h) => h.kind === 'mzone' && h.side === 0 && !h.card);
-    const did = isMonster
-      ? await click((h) => h.kind === 'mzone' && h.side === 0 && !h.card)
-      : await click((h) => h.kind === 'szone' && h.side === 0 && !h.card);
-    actions.push(did ? `place ${s.sel.kind}` : 'no zone');
-    if (!did) await page.mouse.click(640, 360, { button: 'right' });
+    // Try the monster row, then the spell row, and cancel if neither takes it: the
+    // driver never knows which card the UI selected, so it proves the drop by state.
+    const tried = [];
+    let placed = false;
+    for (const zoneKind of ['mzone', 'szone']) {
+      if (!s.hits.some((h) => h.kind === zoneKind && h.side === 0 && !h.card)) continue;
+      await click((h) => h.kind === zoneKind && h.side === 0 && !h.card);
+      const after = await state();
+      if (after.sel?.kind !== 'hand') {
+        placed = true;
+        tried.push(`place ${zoneKind}`);
+        break;
+      }
+    }
+    if (!placed) {
+      await page.mouse.click(640, 360, { button: 'right' });
+      if (s.sel?.cardDef) handSkip.add(s.sel.cardDef);
+      actions.push(`skip ${s.sel?.cardDef ?? '?'}`);
+    } else {
+      handSkip = new Set();
+      actions.push(tried.join('+'));
+    }
     continue;
   }
   if (s.sel?.kind === 'tribute' || s.sel?.kind === 'ascend') {
@@ -102,17 +119,25 @@ for (let i = 0; i < 400; i += 1) {
     continue;
   }
   if (s.phase === 'main') {
-    const played = s.hits.some((h) => h.kind === 'hand') && (await click((h) => h.kind === 'hand'));
-    if (!played) await click((h) => h.kind === 'phase' && h.phase === 'battle');
-    actions.push(played ? 'select hand card' : 'to battle');
+    const pick = s.hits.find((h) => h.kind === 'hand' && !handSkip.has(h.card?.defId));
+    const played = pick ? await click((h) => h.kind === 'hand' && h.card?.defId === pick.card.defId) : false;
+    if (!played) {
+      // Turn 1 has no Battle Phase, so the battle tab is inert: end the turn instead.
+      await click((h) => h.kind === 'phase' && h.phase === 'battle');
+      const after = await state();
+      if (after.phase === 'main') await click((h) => h.kind === 'end');
+      handSkip = new Set();
+    }
+    actions.push(played ? `select ${pick.card.defId}` : 'to battle');
     continue;
   }
   if (s.phase === 'battle') {
-    const attacker = s.hits.find((h) => h.kind === 'mzone' && h.side === 0 && h.card?.faceUp && h.card.position === 'attack' && !h.card.hasAttacked);
+    const attacker = s.hits.find((h) => h.kind === 'mzone' && h.side === 0 && h.card?.faceUp && h.card.position === 'attack' && !h.card.hasAttacked && h.card.summonedTurn !== s.turn);
     if (attacker) {
       await page.mouse.click(attacker.rect.x + attacker.rect.w / 2, attacker.rect.y + attacker.rect.h / 2);
       await page.waitForTimeout(80);
-      actions.push('declare attack');
+      const after = await state();
+      actions.push(`declare attack sel=${after.sel?.kind ?? 'none'} atk=${attacker.card.defId} hit=${attacker.card.hasAttacked}`);
       continue;
     }
     await click((h) => h.kind === 'end');
