@@ -58,7 +58,8 @@ const actions = [];
 // Cards this main phase proved unplayable (a condition the driver cannot read), so it
 // stops re-selecting them and moves on to the next card in hand.
 let handSkip = new Set();
-for (let i = 0; i < 400; i += 1) {
+let tributeStep = 0;
+for (let i = 0; i < 1200; i += 1) {
   const s = await state();
   if (s.winner !== null && s.winner !== undefined) break;
   if (s.pending) {
@@ -93,7 +94,7 @@ for (let i = 0; i < 400; i += 1) {
       }
     }
     if (!placed) {
-      await page.mouse.click(640, 360, { button: 'right' });
+      await page.keyboard.press('Escape');
       if (s.sel?.cardDef) handSkip.add(s.sel.cardDef);
       actions.push(`skip ${s.sel?.cardDef ?? '?'}`);
     } else {
@@ -103,13 +104,19 @@ for (let i = 0; i < 400; i += 1) {
     continue;
   }
   if (s.sel?.kind === 'tribute' || s.sel?.kind === 'ascend') {
-    await click((h) => h.kind === 'mzone' && h.side === 0 && h.card);
+    // Each click toggles one monster: click a different one every time so the picks
+    // accumulate instead of flipping the same card on and off.
+    const own = s.hits.filter((h) => h.kind === 'mzone' && h.side === 0 && h.card);
+    const pick = own[tributeStep % Math.max(1, own.length)];
+    tributeStep += 1;
+    if (pick) await page.mouse.click(pick.rect.x + pick.rect.w / 2, pick.rect.y + pick.rect.h / 2);
+    actions.push('tribute pick');
     continue;
   }
   if (s.sel?.kind === 'target') {
     const did = await click((h) => (h.kind === 'mzone' || h.kind === 'szone') && h.side === 1 && h.card);
     actions.push(did ? 'target' : 'no target');
-    if (!did) await page.mouse.click(640, 360, { button: 'right' });
+    if (!did) await page.keyboard.press('Escape');
     continue;
   }
   if (s.sel?.kind === 'attack') {
