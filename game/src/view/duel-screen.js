@@ -647,6 +647,7 @@ export class DuelScreen {
     this.drawHand(ctx, time);
     this.drawTopBar(ctx, time);
     this.drawLpPanels(ctx);
+    this.drawAttackTargeting(ctx);
     this.drawLog(ctx);
     this.drawStatusPanels(ctx, time);
     this.drawPrompts(ctx, time);
@@ -923,6 +924,86 @@ export class DuelScreen {
       }
       ctx.restore();
     }
+  }
+
+  /** While an attacker is chosen: a flowing energy arrow and a reticle on every legal target. */
+  drawAttackTargeting(ctx) {
+    const sel = this.sel;
+    if (!sel || sel.kind !== 'attack') return;
+    const from = this.zoneCenter(0, 'monster', sel.slot);
+    const targets = [];
+    for (const slot of this.duel.attackTargets(sel.slot)) {
+      if (slot === null) {
+        const r = this.lpRect(1);
+        targets.push({ key: 'direct', x: r.x + r.w / 2, y: r.y + r.h / 2 });
+      } else {
+        const r = this.monsterRect(1, slot);
+        targets.push({ key: `m${slot}`, x: r.x + r.w / 2, y: r.y + r.h / 2 });
+      }
+    }
+    if (targets.length === 0) return;
+    let focus = targets[0];
+    if (this.hoverZone?.side === 1 && this.hoverZone?.zone === 'monster') {
+      focus = targets.find((t) => t.key === `m${this.hoverZone.slot}`) ?? focus;
+    }
+    ctx.save();
+    // ---- the energy arrow, a curved band of light from the attacker to the target
+    const bend = 0.2;
+    const cx = (from.x + focus.x) / 2 + (focus.y - from.y) * bend;
+    const cy = (from.y + focus.y) / 2 - (focus.x - from.x) * bend;
+    const grad = ctx.createLinearGradient(from.x, from.y, focus.x, focus.y);
+    grad.addColorStop(0, alpha('#ffd890', 0.15));
+    grad.addColorStop(0.55, alpha('#ff9a5c', 0.85));
+    grad.addColorStop(1, '#fff2d8');
+    ctx.lineCap = 'round';
+    ctx.globalCompositeOperation = 'lighter';
+    for (const [width, colour, dash] of [[13, alpha('#ff7a3c', 0.16), null], [5.5, grad, [14, 10]], [1.8, alpha('#fff6e0', 0.9), [14, 10]]]) {
+      ctx.strokeStyle = colour;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dash ?? []);
+      ctx.lineDashOffset = -this.t * 42;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.quadraticCurveTo(cx, cy, focus.x, focus.y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Arrowhead along the curve's end tangent.
+    const ang = Math.atan2(focus.y - cy, focus.x - cx);
+    const ah = 13;
+    ctx.fillStyle = '#fff2d8';
+    ctx.beginPath();
+    ctx.moveTo(focus.x + Math.cos(ang) * 6, focus.y + Math.sin(ang) * 6);
+    ctx.lineTo(focus.x + Math.cos(ang + 2.55) * ah, focus.y + Math.sin(ang + 2.55) * ah);
+    ctx.lineTo(focus.x + Math.cos(ang - 2.55) * ah, focus.y + Math.sin(ang - 2.55) * ah);
+    ctx.closePath();
+    ctx.fill();
+    // ---- reticles
+    for (const target of targets) {
+      const active = target === focus;
+      const pulse = 1 + 0.07 * Math.sin(this.t * 5);
+      const r = (active ? 27 : 17) * pulse;
+      const hue = target.key === 'direct' ? '#ff6a5a' : '#ffb066';
+      glow(ctx, target.x, target.y, r * 1.6, hue, active ? 0.5 : 0.25);
+      ctx.strokeStyle = alpha(hue, active ? 0.95 : 0.55);
+      ctx.lineWidth = active ? 2.2 : 1.3;
+      for (let i = 0; i < 4; i += 1) {
+        const a0 = this.t * (active ? 1.6 : 0.8) + (i * Math.PI) / 2;
+        ctx.beginPath();
+        ctx.arc(target.x, target.y, r, a0, a0 + Math.PI / 3.2);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(target.x, target.y, r * 0.32, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        ctx.moveTo(target.x + dx * r * 0.5, target.y + dy * r * 0.5);
+        ctx.lineTo(target.x + dx * r * 0.82, target.y + dy * r * 0.82);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   drawLog(ctx) {

@@ -351,6 +351,104 @@ export function ridge(ctx, x, w, base, height, seed, colour, roughness = 5) {
   ctx.fill();
 }
 
+/** Manga speed lines: thin wedges racing outward from (cx, cy) to the frame edges. */
+export function speedLines(ctx, w, h, t, { cx = w / 2, cy = h * 0.5, count = 42, colour = '#ffffff', a = 0.16, inner = 0.3, seed = 1 } = {}) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = colour;
+  const reach = Math.hypot(w, h) * 0.72;
+  for (let i = 0; i < count; i += 1) {
+    const ang = (i / count) * Math.PI * 2 + hash01(i * 7 + seed) * 0.09 + t * 0.02;
+    const near = reach * (inner + hash01(i * 13 + seed) * 0.14);
+    const wide = 0.004 + hash01(i * 5 + seed) * 0.012;
+    ctx.globalAlpha = a * (0.35 + hash01(i * 3 + seed) * 0.65);
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * near, cy + Math.sin(ang) * near);
+    ctx.lineTo(cx + Math.cos(ang - wide) * reach, cy + Math.sin(ang - wide) * reach);
+    ctx.lineTo(cx + Math.cos(ang + wide) * reach, cy + Math.sin(ang + wide) * reach);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/** A spiky impact starburst, like a manga hit flash, centred on (cx, cy). */
+export function burst(ctx, cx, cy, r, colour, { points = 12, inner = 0.42, rot = 0, a = 1, seed = 1 } = {}) {
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.fillStyle = colour;
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i += 1) {
+    const ang = rot + (i / (points * 2)) * Math.PI * 2;
+    const rr = r * (i % 2 === 0 ? 1 : inner * (0.7 + hash01(i * 9 + seed) * 0.6));
+    const px = cx + Math.cos(ang) * rr;
+    const py = cy + Math.sin(ang) * rr;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Manga screentone: a dot lattice fading across a box. */
+export function halftone(ctx, x, y, w, h, step, colour, a = 0.12, dir = 1) {
+  ctx.save();
+  ctx.fillStyle = colour;
+  for (let gy = 0; gy < h; gy += step) {
+    for (let gx = 0; gx < w; gx += step) {
+      const fade = 1 - (dir > 0 ? gy / h : gx / w);
+      ctx.globalAlpha = a * Math.max(0, fade);
+      ctx.beginPath();
+      ctx.arc(x + gx + (Math.floor(gy / step) % 2) * step * 0.5, y + gy, step * 0.18 * (0.4 + fade), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+/**
+ * The anime colour grade laid over every card illustration: a warm key light, a cool
+ * shadow side, lifted saturation and a breath of speed lines. Composite-only, so it is
+ * cheap enough to run on every card every frame.
+ */
+export function animeGrade(ctx, w, h, { strength = 1 } = {}) {
+  ctx.save();
+  // 1. Lift the shadows toward a violet dusk. Anime never lets a shadow go to black:
+  //    it tints it. A screen pass over the darkest areas does that without flattening.
+  ctx.globalCompositeOperation = 'screen';
+  ctx.globalAlpha = 0.34 * strength;
+  const lift = ctx.createLinearGradient(0, 0, w, h);
+  lift.addColorStop(0, '#6a4a6a');
+  lift.addColorStop(0.5, '#3a2a52');
+  lift.addColorStop(1, '#161028');
+  ctx.fillStyle = lift;
+  ctx.fillRect(0, 0, w, h);
+  // 2. Warm key from the upper left against a cool lower right: pushes colours apart
+  //    the way a hand-painted anime cel does.
+  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalAlpha = 0.34 * strength;
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  g.addColorStop(0, '#ffe2b0');
+  g.addColorStop(0.55, '#b8a0d8');
+  g.addColorStop(1, '#4a3a7a');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // 3. A soft additive bloom where the light lands.
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.12 * strength;
+  ctx.fillStyle = rgrad(ctx, w * 0.28, h * 0.18, Math.max(w, h) * 0.7, [
+    [0, '#fff0c8'],
+    [0.5, alpha('#ffd9a0', 0.35)],
+    [1, alpha('#ffd9a0', 0)],
+  ]);
+  ctx.fillRect(0, 0, w, h);
+  // 4. A whisper of manga speed lines keeps the frame energetic without muddying the subject.
+  ctx.globalAlpha = 1;
+  speedLines(ctx, w, h, 0, { count: 30, a: 0.06 * strength, inner: 0.42, seed: 7 });
+  ctx.restore();
+}
+
 /** A bezier bolt of lightning from (x0,y0) to (x1,y1). */
 export function bolt(ctx, x0, y0, x1, y1, colour, width = 2, seed = 1) {
   const points = [[x0, y0]];

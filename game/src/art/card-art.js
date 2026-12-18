@@ -4,8 +4,8 @@
 // full-size preview. Palette and subject follow the card's Sigil.
 
 import {
-  alpha, bolt, crystal, eye, flame, glow, hash01, hgrad, mix, motes, poly,
-  rgrad, ridge, runeRing, smoothPath, sparkle, stars, vgrad, vignette, wave, wing,
+  alpha, animeGrade, bolt, burst, crystal, eye, flame, glow, halftone, hash01, hgrad, mix, motes, poly,
+  rgrad, ridge, runeRing, smoothPath, sparkle, speedLines, stars, vgrad, vignette, wave, wing,
 } from './draw.js';
 
 /** The base of a scene: sky wash, halo behind the subject, optional rays and ground. */
@@ -60,27 +60,227 @@ function etchLines(ctx, w, h, y, colour, count = 3) {
   ctx.restore();
 }
 
-/** A simple humanoid silhouette: head, shoulders, robe body. */
-function figure(ctx, x, y, s, body, trim = null, head = '#d9a077') {
-  ctx.fillStyle = body;
+/**
+ * A half-body anime figure: a wind-blown layered robe with folds and trim, a belted
+ * waist, shoulder pauldrons, arms, and a face with a tapered chin, big expressive eyes
+ * and layered bangs. Degrades gracefully at soldier size.
+ */
+function figure(ctx, x, y, s, body, trim = null, skin = '#f2c9a6') {
+  const dark = mix(body, '#140608', 0.52);
+  const light = mix(body, '#fff2d8', 0.42);
+  const hair = mix(body, '#1a0a12', 0.6);
+  const hairHi = mix(hair, '#fff0d0', 0.35);
+  const hy = y - s * 1.2;
+  const r = s * 0.185;
+  // Ground shadow.
+  ctx.fillStyle = alpha('#000000', 0.4);
   ctx.beginPath();
-  ctx.moveTo(x - s * 0.42, y);
-  ctx.quadraticCurveTo(x - s * 0.34, y - s * 0.9, x - s * 0.16, y - s * 1.02);
-  ctx.lineTo(x + s * 0.16, y - s * 1.02);
-  ctx.quadraticCurveTo(x + s * 0.34, y - s * 0.9, x + s * 0.42, y);
+  ctx.ellipse(x, y + s * 0.015, s * 0.46, s * 0.06, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Boots under the hem.
+  ctx.fillStyle = '#241014';
+  ctx.beginPath();
+  ctx.ellipse(x - s * 0.13, y - s * 0.025, s * 0.085, s * 0.045, 0.12, 0, Math.PI * 2);
+  ctx.ellipse(x + s * 0.14, y - s * 0.025, s * 0.085, s * 0.045, -0.12, 0, Math.PI * 2);
+  ctx.fill();
+  // Robe: flared, asymmetric, wind-blown.
+  ctx.fillStyle = vgrad(ctx, x - s * 0.5, y - s * 0.9, s, s * 1.05, [[0, light], [0.42, body], [1, dark]]);
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.47, y);
+  ctx.quadraticCurveTo(x - s * 0.38, y - s * 0.48, x - s * 0.19, y - s * 0.8);
+  ctx.quadraticCurveTo(x, y - s * 0.92, x + s * 0.19, y - s * 0.8);
+  ctx.quadraticCurveTo(x + s * 0.4, y - s * 0.48, x + s * 0.51, y);
+  ctx.quadraticCurveTo(x + s * 0.25, y + s * 0.055, x, y + s * 0.01);
+  ctx.quadraticCurveTo(x - s * 0.25, y + s * 0.055, x - s * 0.47, y);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = head;
-  ctx.beginPath();
-  ctx.arc(x, y - s * 1.18, s * 0.17, 0, Math.PI * 2);
-  ctx.fill();
+  // Robe folds: long shadow strokes that follow the sway.
+  ctx.strokeStyle = alpha(dark, 0.6);
+  ctx.lineWidth = Math.max(0.5, s * 0.022);
+  for (const f of [-0.52, -0.2, 0.18, 0.52]) {
+    ctx.beginPath();
+    ctx.moveTo(x + f * s * 0.4, y - s * 0.62);
+    ctx.quadraticCurveTo(x + f * s * 0.62, y - s * 0.32, x + f * s * 0.86, y - s * 0.02);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = alpha(light, 0.5);
+  ctx.lineWidth = Math.max(0.4, s * 0.012);
+  for (const f of [-0.34, 0.3]) {
+    ctx.beginPath();
+    ctx.moveTo(x + f * s * 0.5, y - s * 0.6);
+    ctx.quadraticCurveTo(x + f * s * 0.7, y - s * 0.3, x + f * s * 0.95, y - s * 0.02);
+    ctx.stroke();
+  }
+  // Trim along the hem and the chest opening.
   if (trim) {
     ctx.strokeStyle = trim;
-    ctx.lineWidth = Math.max(0.6, s * 0.03);
+    ctx.lineWidth = Math.max(0.8, s * 0.03);
     ctx.beginPath();
-    ctx.moveTo(x, y - s * 0.98);
-    ctx.lineTo(x, y - s * 0.05);
+    ctx.moveTo(x - s * 0.44, y - s * 0.03);
+    ctx.quadraticCurveTo(x - s * 0.2, y + s * 0.03, x, y - s * 0.005);
+    ctx.quadraticCurveTo(x + s * 0.24, y + s * 0.03, x + s * 0.48, y - s * 0.03);
     ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.02, y - s * 0.82);
+    ctx.lineTo(x, y - s * 0.5);
+    ctx.stroke();
+  }
+  // Sash.
+  ctx.fillStyle = trim ?? mix(body, '#e8c060', 0.55);
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.2, y - s * 0.55);
+  ctx.quadraticCurveTo(x, y - s * 0.48, x + s * 0.21, y - s * 0.56);
+  ctx.lineTo(x + s * 0.22, y - s * 0.42);
+  ctx.quadraticCurveTo(x, y - s * 0.35, x - s * 0.21, y - s * 0.43);
+  ctx.closePath();
+  ctx.fill();
+  // Pauldrons and arms.
+  for (const dir of [-1, 1]) {
+    ctx.fillStyle = vgrad(ctx, x, y - s * 0.8, s * 0.2 * dir, s * 0.3, [[0, light], [1, dark]]);
+    ctx.beginPath();
+    ctx.ellipse(x + dir * s * 0.23, y - s * 0.72, s * 0.11, s * 0.075, dir * 0.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = body;
+    ctx.lineWidth = Math.max(0.6, s * 0.055);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x + dir * s * 0.22, y - s * 0.66);
+    ctx.quadraticCurveTo(x + dir * s * 0.34, y - s * 0.44, x + dir * s * 0.3, y - s * 0.28);
+    ctx.stroke();
+  }
+  // Neck.
+  ctx.fillStyle = mix(skin, '#000000', 0.18);
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.05, y - s * 0.8);
+  ctx.lineTo(x - s * 0.045, y - s * 0.88);
+  ctx.lineTo(x + s * 0.045, y - s * 0.88);
+  ctx.lineTo(x + s * 0.05, y - s * 0.8);
+  ctx.closePath();
+  ctx.fill();
+  // Back hair: a big silhouette mass behind the head.
+  ctx.fillStyle = hair;
+  ctx.beginPath();
+  ctx.ellipse(x, hy - r * 0.15, r * 1.32, r * 1.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x + dir * r * 0.9, hy - r * 0.4);
+    ctx.quadraticCurveTo(x + dir * r * 1.5, hy + r * 0.8, x + dir * r * 1.05, hy + r * 1.7);
+    ctx.quadraticCurveTo(x + dir * r * 0.75, hy + r * 0.8, x + dir * r * 0.6, hy + r * 0.2);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Face.
+  ctx.fillStyle = vgrad(ctx, x, hy - r, r * 2, r * 2.2, [[0, mix(skin, '#ffffff', 0.18)], [0.65, skin], [1, mix(skin, '#b05040', 0.22)]]);
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.82, hy - r * 0.15);
+  ctx.bezierCurveTo(x - r * 0.92, hy - r * 1.15, x + r * 0.92, hy - r * 1.15, x + r * 0.82, hy - r * 0.15);
+  ctx.bezierCurveTo(x + r * 0.72, hy + r * 0.5, x + r * 0.3, hy + r * 0.92, x, hy + r * 1.02);
+  ctx.bezierCurveTo(x - r * 0.3, hy + r * 0.92, x - r * 0.72, hy + r * 0.5, x - r * 0.82, hy - r * 0.15);
+  ctx.closePath();
+  ctx.fill();
+  // Ears.
+  ctx.fillStyle = mix(skin, '#b05040', 0.12);
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(x + dir * r * 0.82, hy + r * 0.08, r * 0.1, r * 0.2, dir * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Eyes: big anime almond shapes with a lash line and a highlight.
+  for (const dir of [-1, 1]) {
+    const ex = x + dir * r * 0.38;
+    const ey = hy + r * 0.12;
+    const ew = r * 0.52;
+    ctx.fillStyle = '#2a1220';
+    ctx.beginPath();
+    ctx.moveTo(ex - ew * 0.5, ey);
+    ctx.quadraticCurveTo(ex, ey - ew * 0.62, ex + ew * 0.5, ey - ew * 0.05);
+    ctx.quadraticCurveTo(ex, ey + ew * 0.5, ex - ew * 0.5, ey);
+    ctx.fill();
+    ctx.fillStyle = '#f8f2ea';
+    ctx.beginPath();
+    ctx.moveTo(ex - ew * 0.42, ey);
+    ctx.quadraticCurveTo(ex, ey - ew * 0.48, ex + ew * 0.42, ey - ew * 0.02);
+    ctx.quadraticCurveTo(ex, ey + ew * 0.38, ex - ew * 0.42, ey);
+    ctx.fill();
+    ctx.fillStyle = rgrad(ctx, ex, ey, ew * 0.26, [[0, '#a8e8ff'], [0.5, '#2a7aa8'], [1, '#0a2038']]);
+    ctx.beginPath();
+    ctx.arc(ex, ey - ew * 0.02, ew * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#120a14';
+    ctx.beginPath();
+    ctx.ellipse(ex, ey - ew * 0.02, ew * 0.1, ew * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(ex - ew * 0.1, ey - ew * 0.14, ew * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    // Upper lash.
+    ctx.strokeStyle = '#1e0c18';
+    ctx.lineWidth = Math.max(0.6, r * 0.09);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(ex - ew * 0.5, ey);
+    ctx.quadraticCurveTo(ex, ey - ew * 0.6, ex + ew * 0.52, ey - ew * 0.08);
+    ctx.stroke();
+  }
+  // Brows.
+  ctx.strokeStyle = hair;
+  ctx.lineWidth = Math.max(0.5, r * 0.06);
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(x + dir * r * 0.18, hy - r * 0.28);
+    ctx.quadraticCurveTo(x + dir * r * 0.4, hy - r * 0.36, x + dir * r * 0.6, hy - r * 0.26);
+    ctx.stroke();
+  }
+  // Nose tick, mouth, blush.
+  ctx.strokeStyle = alpha('#a05040', 0.7);
+  ctx.lineWidth = Math.max(0.4, r * 0.04);
+  ctx.beginPath();
+  ctx.moveTo(x + r * 0.02, hy + r * 0.38);
+  ctx.lineTo(x - r * 0.04, hy + r * 0.44);
+  ctx.stroke();
+  ctx.strokeStyle = '#b04050';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.1, hy + r * 0.62);
+  ctx.quadraticCurveTo(x, hy + r * 0.72, x + r * 0.1, hy + r * 0.62);
+  ctx.stroke();
+  ctx.fillStyle = alpha('#ff7090', 0.35);
+  for (const dir of [-1, 1]) {
+    ctx.beginPath();
+    ctx.ellipse(x + dir * r * 0.5, hy + r * 0.42, r * 0.16, r * 0.08, dir * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Bangs: layered triangular locks with a sheen band.
+  ctx.fillStyle = vgrad(ctx, x, hy - r * 1.3, r * 2, r * 1.3, [[0, hairHi], [0.5, hair], [1, mix(hair, '#000000', 0.3)]]);
+  const locks = [
+    [-0.78, 0.05, -0.55, 0.55],
+    [-0.55, -0.25, -0.28, 0.34],
+    [-0.3, -0.4, -0.02, 0.22],
+    [0, -0.42, 0.28, 0.3],
+    [0.32, -0.36, 0.56, 0.42],
+    [0.56, -0.2, 0.78, 0.2],
+  ];
+  for (const [ax, ay, bx, by] of locks) {
+    ctx.beginPath();
+    ctx.moveTo(x + r * ax * 0.6, hy - r * 1.05);
+    ctx.quadraticCurveTo(x + r * ax * 1.1, hy + r * (ay * 0.4 - 0.4), x + r * bx, hy + r * by);
+    ctx.quadraticCurveTo(x + r * (ax * 0.7 + bx * 0.3), hy - r * 0.4, x + r * (ax * 0.8 + bx * 0.2), hy - r * 1.0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Hair sheen.
+  ctx.strokeStyle = alpha(hairHi, 0.7);
+  ctx.lineWidth = Math.max(0.5, r * 0.1);
+  ctx.beginPath();
+  ctx.ellipse(x, hy - r * 0.5, r * 0.8, r * 0.45, 0, Math.PI * 1.15, Math.PI * 1.85);
+  ctx.stroke();
+  // A hair ornament in the trim colour.
+  if (trim) {
+    ctx.fillStyle = trim;
+    ctx.beginPath();
+    ctx.arc(x + r * 0.78, hy - r * 0.7, Math.max(0.8, r * 0.12), 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -2542,5 +2742,6 @@ export function paintCardArt(ctx, artName, w, h, t = 0) {
   if (!painter) throw new Error(`no card art named ${artName}`);
   ctx.save();
   painter(ctx, w, h, t);
+  animeGrade(ctx, w, h);
   ctx.restore();
 }

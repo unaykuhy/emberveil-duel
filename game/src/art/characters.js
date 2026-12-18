@@ -83,7 +83,7 @@ const POSES = {
 // the clean dark line every anime character has. Outside a browser (rules tests) the
 // character is painted straight onto the target instead.
 let outlineBuffers = null;
-function drawLayered(ctx, outline, paint) {
+function drawLayered(ctx, outline, paint, rim = null) {
   if (typeof document === 'undefined') {
     paint(ctx);
     return;
@@ -101,6 +101,23 @@ function drawLayered(ctx, outline, paint) {
   const actx = art.getContext('2d');
   actx.clearRect(0, 0, 260, 500);
   paint(actx);
+  // Rim light from the arena, laid over the painted character only (the buffer is
+  // transparent everywhere else), so the silhouette catches the duel's glow.
+  if (rim) {
+    actx.save();
+    actx.globalCompositeOperation = 'source-atop';
+    const g = actx.createLinearGradient(0, 0, 260, 0);
+    const stops = rim.from === 'left' ? [[0, 0.6], [0.3, 0.12], [0.7, 0]] : [[0.3, 0], [0.7, 0.12], [1, 0.6]];
+    for (const [at, a] of stops) g.addColorStop(at, alpha(rim.colour, a));
+    actx.fillStyle = g;
+    actx.fillRect(0, 0, 260, 500);
+    const top = actx.createLinearGradient(0, 0, 0, 160);
+    top.addColorStop(0, alpha(rim.colour, 0.22));
+    top.addColorStop(1, alpha(rim.colour, 0));
+    actx.fillStyle = top;
+    actx.fillRect(0, 0, 260, 160);
+    actx.restore();
+  }
   const sctx = sil.getContext('2d');
   sctx.clearRect(0, 0, 260, 500);
   sctx.globalCompositeOperation = 'source-over';
@@ -866,7 +883,7 @@ export function drawKaelen(ctx, x, y, w, h, { pose: poseKey = 'idle', t = 0 } = 
     neck(c, p, pose.headTilt);
     kaelenHead(c, p, t, pose);
     kaelenArms(c, p, t, pose);
-  });
+  }, { colour: '#ffd890', from: 'right' });
   if (pose.sparkle > 0.5) {
     for (let i = 0; i < 6; i += 1) {
       const a = t * 1.2 + (i / 6) * Math.PI * 2;
@@ -1191,7 +1208,7 @@ export function drawMirelle(ctx, x, y, w, h, { pose: poseKey = 'idle', t = 0 } =
     neck(c, p, pose.headTilt);
     mirelleHead(c, p, t, pose);
     mirelleArms(c, p, t, pose);
-  });
+  }, { colour: '#c8e8ff', from: 'right' });
   if (pose.sparkle > 0.5) {
     for (let i = 0; i < 6; i += 1) {
       const a = t * 1.1 + (i / 6) * Math.PI * 2;

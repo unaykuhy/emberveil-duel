@@ -1,0 +1,30 @@
+<!doctype html>
+<html><body style="margin:0;background:#222">
+<canvas id="c" width="1600" height="960"></canvas>
+<script type="module">
+import { paintCardArt, CARD_ART } from './src/art/card-art.js';
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+const names = Object.keys(CARD_ART);
+const params = new URLSearchParams(location.search);
+const only = params.get('art');
+const page = Number(params.get('page') ?? 0);
+const w = 380, h = 280, cols = 4, per = 12;
+const list = only ? [only] : names.slice(page * per, page * per + per);
+list.forEach((name, i) => {
+  const x = (i % cols) * (w + 20), y = Math.floor(i / cols) * (h + 40);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  paintCardArt(ctx, name, w, h, 1.5);
+  ctx.restore();
+  ctx.fillStyle = '#fff';
+  ctx.font = '16px sans-serif';
+  ctx.fillText(name, x + 8, y + h + 22);
+});
+</script>
+</body></html>
