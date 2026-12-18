@@ -1,0 +1,8 @@
+{
+  "name": "emberveil-duel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Emberveil Duel: an original arcane card duel that runs in the browser with no build step.",
+  "license": "MIT"
+}
