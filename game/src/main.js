@@ -60,6 +60,16 @@ class App {
     const seed = number('seed', 7);
     if (scene === 'arena') {
       const duel = new DuelScreen(this, { difficulty: params.get('difficulty') ?? 'normal', seed, autoplay: true, stopTurn: number('turn', 8) });
+      // If the staged turn stopped during the opponent's move, finish their turn with the
+      // real bot policy so the hero shot reaches the player's own Battle Phase.
+      let guard = 0;
+      while (duel.duel.winner === null && duel.duel.activeIndex !== 0 && guard < 600) {
+        guard += 1;
+        duel.stepActive();
+      }
+      while (duel.duel.winner === null && (duel.duel.phase === 'draw' || duel.duel.phase === 'standby')) {
+        duel.duel.advancePhase();
+      }
       // Enter the Battle Phase through the rules, and arm an attacker for the hero shot.
       if (duel.duel.winner === null && duel.duel.activeIndex === 0 && duel.duel.turn > 1) {
         if (duel.duel.phase === 'main') duel.duel.advancePhase();
