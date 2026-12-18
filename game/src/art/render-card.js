@@ -129,6 +129,36 @@ function star(ctx, cx, cy, r, fill) {
   ctx.fill();
 }
 
+/** Shrink a font from `start` until `str` fits `maxW`; returns the size used. */
+function fitFont(ctx, str, maxW, start, weight = '700', family = FONT.body) {
+  let size = start;
+  for (;;) {
+    ctx.font = `${weight} ${size}px ${family}`;
+    if (ctx.measureText(str).width <= maxW || size <= 3) return size;
+    size -= 0.25;
+  }
+}
+
+/** One half of the stat footer: a small label above a large, fitted value. */
+function statBlock(ctx, x, y, w, h, label, value, colour, deep, active) {
+  const padX = w * 0.07;
+  const inner = w - padX * 2;
+  if (active) glow(ctx, x + w / 2, y + h / 2, w * 0.6, colour, 0.14);
+  const labelSize = Math.max(3.5, Math.min(h * 0.27, w * 0.15));
+  ctx.font = `800 ${labelSize}px ${FONT.body}`;
+  ctx.fillStyle = alpha(colour, active ? 1 : 0.72);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, x + padX, y + h * 0.26);
+  const valueSize = fitFont(ctx, value, inner, Math.min(h * 0.54, w * 0.34));
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, mix(colour, '#ffffff', 0.5));
+  g.addColorStop(1, deep);
+  ctx.fillStyle = g;
+  ctx.textAlign = 'right';
+  ctx.fillText(value, x + w - padX, y + h * 0.7);
+}
+
 /** The animated foil sheen for a rare card. */
 function foil(ctx, x, y, w, h, t, strength) {
   ctx.save();
@@ -340,9 +370,10 @@ export function drawCard(ctx, id, x, y, w, h, opts = {}) {
     ctx.fillText(label, plateX + plateW * 0.06, bandY + bandH * 0.62);
   }
 
-  // ---- text box
+  // ---- text box (full cards) or a faint sigil watermark (compact cards)
   const textY = bandY + bandH + h * 0.008;
-  const textH = h * (compact ? 0.22 : 0.27);
+  const statH = compact ? h * 0.15 : h * 0.095;
+  const textH = Math.max(h * 0.08, y + h - h * 0.018 - statH - textY);
   roundRect(ctx, plateX, textY, plateW, textH, w * 0.012);
   ctx.fillStyle = vgrad(ctx, plateX, textY, plateW, textH, [[0, alpha('#1a140e', 0.78)], [1, alpha('#0a0806', 0.9)]]);
   ctx.fill();
@@ -358,47 +389,53 @@ export function drawCard(ctx, id, x, y, w, h, opts = {}) {
     lines.forEach((line, i) => {
       ctx.fillText(line, plateX + plateW * 0.05, textY + h * 0.014 + i * w * 0.062);
     });
+  } else if (sigil) {
+    // At zone size the effect text is unreadable anyway; a big, faint sigil keeps the
+    // lower half of the card alive instead of leaving an empty black box.
+    ctx.save();
+    ctx.globalAlpha = 0.14;
+    sigilGlyph(ctx, def.sigil, plateX + plateW / 2, textY + textH * 0.55, Math.min(textH * 0.3, plateW * 0.26), sigil.color);
+    ctx.restore();
   }
 
-  // ---- ATK / DEF (monsters) or the set seal
-  const footY = textY + textH + h * 0.008;
-  if (def.kind === 'monster' || def.kind === 'ascendant') {
-    const atkText = `ATK ${def.atk}`;
-    const defText = `DEF ${def.def}`;
-    const footCy = footY + h * 0.03;
-    const left = plateX + plateW * 0.03;
-    const right = plateX + plateW * 0.97;
-    // Fit both numbers inside the plate: shrink the font until ATK, a gap and DEF all fit,
-    // so a four-digit ATK can never run into DEF or past the card's edge.
-    let size = Math.max(5, w * (compact ? 0.1 : 0.082));
-    const minGap = Math.max(3, w * 0.04);
-    for (;;) {
-      ctx.font = `700 ${size}px ${FONT.body}`;
-      if (ctx.measureText(atkText).width + ctx.measureText(defText).width + minGap <= right - left || size <= 4) break;
-      size -= 0.25;
-    }
-    // A hairline divider between the text box and the stat line.
-    ctx.strokeStyle = alpha(edge, 0.3);
+  // ---- ATK / DEF, each in its own half of the footer so the two can never collide
+  const statY = textY + textH + h * 0.004;
+  const statBot = y + h - h * 0.018;
+  const stats = opts.stats
+    ?? (def.kind === 'monster' || def.kind === 'ascendant' ? { atk: def.atk, def: def.def, position: null } : null);
+  if (stats) {
+    const statBoxH = statBot - statY;
+    roundRect(ctx, plateX, statY, plateW, statBoxH, w * 0.012);
+    ctx.fillStyle = vgrad(ctx, plateX, statY, plateW, statBoxH, [[0, alpha('#1c1206', 0.72)], [1, alpha('#05030a', 0.9)]]);
+    ctx.fill();
+    ctx.strokeStyle = alpha(edge, 0.4);
     ctx.lineWidth = Math.max(0.4, w * 0.004);
-    ctx.beginPath();
-    ctx.moveTo(left, footY + h * 0.002);
-    ctx.lineTo(right, footY + h * 0.002);
     ctx.stroke();
-    ctx.textBaseline = 'middle';
-    const atkGrad = ctx.createLinearGradient(x, footY, x + w, footY);
-    atkGrad.addColorStop(0, '#ffe8a8');
-    atkGrad.addColorStop(1, '#ff9a4c');
-    ctx.textAlign = 'left';
-    ctx.fillStyle = atkGrad;
-    ctx.fillText(atkText, left, footCy);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#8ad0e8';
-    ctx.fillText(defText, right, footCy);
+    const midX = plateX + plateW / 2;
+    // A clear divider with a diamond, so ATK and DEF read as two separate values.
+    ctx.strokeStyle = alpha(edge, 0.5);
+    ctx.beginPath();
+    ctx.moveTo(midX, statY + statBoxH * 0.14);
+    ctx.lineTo(midX, statBot - statBoxH * 0.14);
+    ctx.stroke();
+    const dy = (statY + statBot) / 2;
+    const dr = Math.max(1.3, w * 0.02);
+    ctx.fillStyle = alpha(edge, 0.9);
+    ctx.beginPath();
+    ctx.moveTo(midX, dy - dr);
+    ctx.lineTo(midX + dr * 0.7, dy);
+    ctx.lineTo(midX, dy + dr);
+    ctx.lineTo(midX - dr * 0.7, dy);
+    ctx.closePath();
+    ctx.fill();
+    statBlock(ctx, plateX, statY, plateW / 2, statBoxH, 'ATK', String(stats.atk), '#ffc45c', '#ff7a2c', stats.position === 'attack');
+    statBlock(ctx, midX, statY, plateW / 2, statBoxH, 'DEF', String(stats.def), '#8ae0f4', '#2a86c8', stats.position === 'defense');
   } else {
     ctx.font = `600 ${Math.max(4, w * 0.05)}px ${FONT.body}`;
     ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
     ctx.fillStyle = alpha(edge, 0.85);
-    ctx.fillText('EMBERVEIL · EV-DUEL', x + w * 0.94, footY + h * 0.03);
+    ctx.fillText('EMBERVEIL · EV-DUEL', x + w * 0.94, statY + (statBot - statY) / 2);
   }
 
   // ---- rarity foil

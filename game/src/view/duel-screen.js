@@ -766,23 +766,17 @@ export class DuelScreen {
     const w = rect.w;
     const h = rect.h;
     if (!card.faceUp) drawCardBack(ctx, -w / 2, -h / 2, w, h, time);
-    else drawCard(ctx, card.defId, -w / 2, -h / 2, w, h, { t: time });
-    ctx.restore();
-    if (card.faceUp && card.zone === 'monster') {
-      // The stat strip keeps ATK/DEF readable at zone size.
-      const atk = this.duel.effectiveAtk(card);
-      const defv = this.duel.effectiveDef(card);
-      const strip = { x: rect.x - 2, y: rect.y + rect.h - 14, w: rect.w + 4, h: 13 };
-      ctx.beginPath();
-      ctx.roundRect(strip.x, strip.y, strip.w, strip.h, 3);
-      ctx.fillStyle = alpha('#05030a', 0.88);
-      ctx.fill();
-      ctx.strokeStyle = alpha(card.position === 'attack' ? '#ffb066' : '#7fd0e8', 0.55);
-      ctx.lineWidth = 0.8;
-      ctx.stroke();
-      text(ctx, String(atk), strip.x + 3, strip.y + 10, { font: `700 10px ${FONT.body}`, fill: '#ffd890' });
-      text(ctx, String(defv), strip.x + strip.w - 3, strip.y + 10, { font: `700 10px ${FONT.body}`, fill: '#8ad0e8', align: 'right' });
+    else {
+      drawCard(ctx, card.defId, -w / 2, -h / 2, w, h, {
+        t: time,
+        // The field card shows its live ATK/DEF (buffs included) in the card's own stat
+        // footer, so nothing is ever drawn on top of the printed numbers.
+        stats: card.zone === 'monster'
+          ? { atk: this.duel.effectiveAtk(card), def: this.duel.effectiveDef(card), position: card.position }
+          : undefined,
+      });
     }
+    ctx.restore();
   }
 
   drawOpponentHand(ctx) {
