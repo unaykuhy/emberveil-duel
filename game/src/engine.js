@@ -348,7 +348,7 @@ export class Duel {
     for (const slot of slots) {
       const card = player.monsters[slot];
       if (!card) continue;
-      this.pushEvent({ kind: 'tribute', uid: card.uid, player: player.index });
+      this.pushEvent({ kind: 'tribute', uid: card.uid, player: player.index, slot });
       this.toGraveyard(card);
     }
   }
@@ -369,7 +369,8 @@ export class Duel {
     if (!card) return false;
     const def = cardDef(card.defId);
     if (def.kind !== 'monster') return false;
-    if (player.monsters[slot]) return false;
+    // A zone holding a monster being Tributed is free by the time the summon lands.
+    if (player.monsters[slot] && !tributeSlots.includes(slot)) return false;
     if (this.neededTributes(card) !== tributeSlots.length) return false;
     if (tributeSlots.some((s) => !player.monsters[s])) return false;
     player.normalSummoned = true;

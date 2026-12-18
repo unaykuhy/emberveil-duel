@@ -63,32 +63,34 @@ export const CARD = {
   preview: { w: 320, h: 446 },
 };
 
-/** Field geometry: five columns shared by both rows of both sides. */
-export const FIELD = {
-  zoneW: 92,
-  zoneH: 128,
-  gapX: 12,
-  gapY: 12,
-  left: 402, // left edge of the five columns
-  centerY: 360,
-};
-
-export const ROW = {
-  oppSpell: 108,
-  oppMonster: 248,
-  playerMonster: 344,
-  playerSpell: 484,
+/** Field geometry on the 1280x720 stage. Player 0 sits at the bottom, player 1 on top. */
+export const ARENA = {
+  monster: { w: 88, h: 122, gap: 10, left: 400 },
+  spell: { w: 64, h: 88, gap: 10, left: 460 },
+  oppSpellY: 84,
+  oppMonsterY: 178,
+  playerMonsterY: 316,
+  playerSpellY: 444,
+  pileX: 896,
+  pileW: 46,
+  pileH: 64,
+  charLeft: { x: 4, y: 60, w: 268, h: 380 },
+  charRight: { x: 1008, y: 60, w: 268, h: 380 },
+  lpLeft: { x: 12, y: 470, w: 256, h: 54 },
+  lpRight: { x: 1012, y: 470, w: 256, h: 54 },
+  log: { x: 12, y: 532, w: 306, h: 162 },
+  hand: { w: 90, h: 126, y: 548, gap: 8 },
+  endButton: { x: 1096, y: 624, w: 172, h: 42 },
+  preview: { x: 12, y: 112, w: 260, h: 362 },
 };
 
 export const LAYOUT = {
-  handY: 636,
-  buttonX: 1180,
-  log: { x: 16, y: 560, w: 360, h: 148 },
-  phase: { x: 16, y: 108, w: 88 },
-  charLeft: { x: 0, y: 96, w: 260, h: 520 },
-  charRight: { x: 1020, y: 96, w: 260, h: 520 },
-  lpLeft: { x: 18, y: 26 },
-  lpRight: { x: 1102, y: 26 },
+  handY: ARENA.hand.y,
+  log: ARENA.log,
+  charLeft: ARENA.charLeft,
+  charRight: ARENA.charRight,
+  lpLeft: ARENA.lpLeft,
+  lpRight: ARENA.lpRight,
 };
 
 /** Durations (seconds) of the view's animations. The engine itself is instantaneous. */
