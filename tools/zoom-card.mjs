@@ -1,0 +1,12 @@
+import pw from '/home/hatch/workspace/token-radar-01-fresh/node_modules/playwright-core/index.js';
+const { chromium } = pw;
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 3 });
+await page.goto('http://localhost:8080/?scene=gallery', { waitUntil: 'load' });
+await page.waitForTimeout(2500);
+await page.screenshot({ path: 'renders-check/zoom-grid-card.png', clip: { x: 24, y: 100, width: 100, height: 112 } });
+await page.mouse.move(75, 150);
+await page.waitForTimeout(900);
+await page.screenshot({ path: 'renders-check/zoom-preview.png' });
+console.log('ok');
+await browser.close();

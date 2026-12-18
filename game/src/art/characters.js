@@ -407,28 +407,64 @@ function blush(ctx, cx, cy, s, strength) {
   ctx.restore();
 }
 
-/** A hand: palm and fingers, angled, with a shaded edge. */
+/** A hand: a shaded palm, four tapered fingers and a thumb. Fingers point up (-y). */
 function hand(ctx, x, y, angle, s, skin, shade) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.scale(s, s);
-  ctx.fillStyle = skin;
+  // Contact shadow so the hand sits on the sleeve instead of floating.
+  ctx.fillStyle = alpha(shade, 0.22);
   ctx.beginPath();
-  ctx.ellipse(0, 0, 7, 8.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(1.4, 2.4, 7.2, 8.4, 0.1, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = shade;
-  ctx.lineWidth = 1;
-  for (let i = -1; i <= 1; i += 1) {
+  // Four fingers, index to pinky: each a tapered capsule with a lit edge.
+  const fingers = [[-4.6, -11.5, 2.3], [-1.6, -13.2, 2.4], [1.4, -12.4, 2.3], [4.2, -10.2, 2.0]];
+  for (const [fx, tip, w] of fingers) {
+    const grad = along(ctx, fx, -3, fx, tip, [[0, skin], [0.75, mix(skin, '#ffffff', 0.12)], [1, mix(skin, shade, 0.25)]]);
+    ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(i * 3.4, -5);
-    ctx.quadraticCurveTo(i * 4.2, -10, i * 3 + 1, -12.5);
+    ctx.moveTo(fx - w, -2);
+    ctx.quadraticCurveTo(fx - w - 0.4, tip + 1.6, fx, tip);
+    ctx.quadraticCurveTo(fx + w + 0.4, tip + 1.6, fx + w, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = alpha(shade, 0.35);
+    ctx.lineWidth = 0.6;
     ctx.stroke();
   }
+  // Palm over the finger roots.
+  ctx.fillStyle = along(ctx, -6, -6, 6, 9, [[0, mix(skin, '#ffffff', 0.16)], [0.55, skin], [1, shade]]);
   ctx.beginPath();
-  ctx.moveTo(-6, 1);
-  ctx.quadraticCurveTo(-10, 2, -11, 5);
+  ctx.moveTo(-6.4, -4);
+  ctx.quadraticCurveTo(-7.6, 3, -4.6, 8.4);
+  ctx.quadraticCurveTo(0, 11, 4.8, 8.2);
+  ctx.quadraticCurveTo(7.4, 2.6, 6.2, -4);
+  ctx.quadraticCurveTo(0, -6.6, -6.4, -4);
+  ctx.closePath();
+  ctx.fill();
+  // Thumb crossing the palm.
+  ctx.fillStyle = along(ctx, -5, 3, -10, -2, [[0, skin], [1, mix(skin, '#ffffff', 0.1)]]);
+  ctx.beginPath();
+  ctx.moveTo(-5, 3.4);
+  ctx.quadraticCurveTo(-9.4, 2.4, -10.4, -1.6);
+  ctx.quadraticCurveTo(-9.6, -4.2, -7.4, -2.6);
+  ctx.quadraticCurveTo(-6.2, 0.4, -3.6, 0.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = alpha(shade, 0.45);
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-5.6, 1.8);
+  ctx.quadraticCurveTo(-2.6, 0.2, 0.4, 0.6);
+  ctx.moveTo(-5.4, 4.4);
+  ctx.quadraticCurveTo(-1.6, 4.6, 2.6, 3.4);
   ctx.stroke();
+  // Knuckle light.
+  ctx.fillStyle = alpha('#ffffff', 0.18);
+  ctx.beginPath();
+  ctx.ellipse(0.4, -1.4, 4.4, 2.2, 0.06, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
