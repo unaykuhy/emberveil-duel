@@ -139,21 +139,43 @@ function fitFont(ctx, str, maxW, start, weight = '700', family = FONT.body) {
   }
 }
 
-/** One half of the stat footer: a small label above a large, fitted value. */
-function statBlock(ctx, x, y, w, h, label, value, colour, deep, active) {
-  const padX = w * 0.07;
-  const inner = w - padX * 2;
-  if (active) glow(ctx, x + w / 2, y + h / 2, w * 0.6, colour, 0.14);
-  const labelSize = Math.max(3.5, Math.min(h * 0.27, w * 0.15));
-  ctx.font = `800 ${labelSize}px ${FONT.body}`;
-  ctx.fillStyle = alpha(colour, active ? 1 : 0.72);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, x + padX, y + h * 0.26);
-  const valueSize = fitFont(ctx, value, inner, Math.min(h * 0.54, w * 0.34));
+/**
+ * One half of the stat footer: its own tinted pill so ATK and DEF read as two separate
+ * values at every size. Tall cards put the label above the value; short cards put the
+ * label and the value on one line, the value right-aligned in the pill's remaining room.
+ */
+function statBlock(ctx, x, y, w, h, label, value, colour, deep, active, inline = false) {
+  const padX = w * 0.075;
+  if (active) glow(ctx, x + w / 2, y + h / 2, w * 0.7, colour, 0.16);
+  roundRect(ctx, x + 0.5, y + 0.5, w - 1, h - 1, Math.min(h * 0.24, w * 0.035));
+  ctx.fillStyle = alpha(colour, active ? 0.22 : 0.1);
+  ctx.fill();
+  ctx.strokeStyle = alpha(colour, active ? 0.8 : 0.38);
+  ctx.lineWidth = Math.max(0.5, w * 0.006);
+  ctx.stroke();
   const g = ctx.createLinearGradient(x, y, x, y + h);
   g.addColorStop(0, mix(colour, '#ffffff', 0.5));
   g.addColorStop(1, deep);
+  ctx.textBaseline = 'middle';
+  if (inline) {
+    const labelSize = Math.max(3.2, Math.min(h * 0.5, w * 0.13));
+    ctx.font = `800 ${labelSize}px ${FONT.body}`;
+    ctx.fillStyle = alpha(colour, active ? 1 : 0.8);
+    ctx.textAlign = 'left';
+    ctx.fillText(label, x + padX, y + h * 0.54);
+    const labelW = ctx.measureText(label).width;
+    const valueSize = fitFont(ctx, value, w - padX * 2 - labelW - w * 0.08, Math.min(h * 0.66, w * 0.26));
+    ctx.fillStyle = g;
+    ctx.textAlign = 'right';
+    ctx.fillText(value, x + w - padX, y + h * 0.54);
+    return;
+  }
+  const labelSize = Math.max(3.4, Math.min(h * 0.27, w * 0.15));
+  ctx.font = `800 ${labelSize}px ${FONT.body}`;
+  ctx.fillStyle = alpha(colour, active ? 1 : 0.75);
+  ctx.textAlign = 'left';
+  ctx.fillText(label, x + padX, y + h * 0.27);
+  const valueSize = fitFont(ctx, value, w - padX * 2, Math.min(h * 0.52, w * 0.34));
   ctx.fillStyle = g;
   ctx.textAlign = 'right';
   ctx.fillText(value, x + w - padX, y + h * 0.7);
@@ -398,28 +420,22 @@ export function drawCard(ctx, id, x, y, w, h, opts = {}) {
     ctx.restore();
   }
 
-  // ---- ATK / DEF, each in its own half of the footer so the two can never collide
+  // ---- ATK / DEF, each in its own tinted pill with a gap between them, so the two
+  // values can never touch or stack, at any card size.
   const statY = textY + textH + h * 0.004;
   const statBot = y + h - h * 0.018;
   const stats = opts.stats
     ?? (def.kind === 'monster' || def.kind === 'ascendant' ? { atk: def.atk, def: def.def, position: null } : null);
   if (stats) {
     const statBoxH = statBot - statY;
-    roundRect(ctx, plateX, statY, plateW, statBoxH, w * 0.012);
-    ctx.fillStyle = vgrad(ctx, plateX, statY, plateW, statBoxH, [[0, alpha('#1c1206', 0.72)], [1, alpha('#05030a', 0.9)]]);
-    ctx.fill();
-    ctx.strokeStyle = alpha(edge, 0.4);
-    ctx.lineWidth = Math.max(0.4, w * 0.004);
-    ctx.stroke();
-    const midX = plateX + plateW / 2;
-    // A clear divider with a diamond, so ATK and DEF read as two separate values.
-    ctx.strokeStyle = alpha(edge, 0.5);
-    ctx.beginPath();
-    ctx.moveTo(midX, statY + statBoxH * 0.14);
-    ctx.lineTo(midX, statBot - statBoxH * 0.14);
-    ctx.stroke();
-    const dy = (statY + statBot) / 2;
-    const dr = Math.max(1.3, w * 0.02);
+    const gap = Math.max(2.5, plateW * 0.028);
+    const halfW = (plateW - gap) / 2;
+    statBlock(ctx, plateX, statY, halfW, statBoxH, 'ATK', String(stats.atk), '#ffc45c', '#ff7a2c', stats.position === 'attack', compact);
+    statBlock(ctx, plateX + halfW + gap, statY, halfW, statBoxH, 'DEF', String(stats.def), '#8ae0f4', '#2a86c8', stats.position === 'defense', compact);
+    // A small diamond in the gap ties the two pills together as one footer.
+    const midX = plateX + halfW + gap / 2;
+    const dy = statY + statBoxH / 2;
+    const dr = Math.max(1.2, Math.min(statBoxH * 0.16, w * 0.018));
     ctx.fillStyle = alpha(edge, 0.9);
     ctx.beginPath();
     ctx.moveTo(midX, dy - dr);
@@ -428,8 +444,6 @@ export function drawCard(ctx, id, x, y, w, h, opts = {}) {
     ctx.lineTo(midX - dr * 0.7, dy);
     ctx.closePath();
     ctx.fill();
-    statBlock(ctx, plateX, statY, plateW / 2, statBoxH, 'ATK', String(stats.atk), '#ffc45c', '#ff7a2c', stats.position === 'attack');
-    statBlock(ctx, midX, statY, plateW / 2, statBoxH, 'DEF', String(stats.def), '#8ae0f4', '#2a86c8', stats.position === 'defense');
   } else {
     ctx.font = `600 ${Math.max(4, w * 0.05)}px ${FONT.body}`;
     ctx.textAlign = 'right';
