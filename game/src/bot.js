@@ -61,10 +61,11 @@ export function makeBot(difficultyKey = 'normal', rng) {
       const def = cardDef(card.defId);
       if (def.kind !== 'monster') continue;
       const cost = tributeCost(def.level);
-      if (own.length <= cost) continue;
+      if (own.length < cost) continue;
       // Tributing a monster for a bigger one is worth it only when the gain is real.
-      const tributeSlots = own
+      const tributeSlots = player.monsters
         .map((m, slot) => ({ m, slot }))
+        .filter((entry) => entry.m)
         .sort((a, b) => duel.effectiveAtk(a.m) - duel.effectiveAtk(b.m))
         .slice(0, cost)
         .map((entry) => entry.slot);
@@ -192,6 +193,16 @@ export function makeBot(difficultyKey = 'normal', rng) {
     return total >= enemy.lp;
   }
 
+  /** Every legal attack, for the Apprentice's careless choices. */
+  function allAttacks(duel, player) {
+    const list = [];
+    for (let slot = 0; slot < player.monsters.length; slot += 1) {
+      if (!duel.canAttack(slot)) continue;
+      for (const target of duel.attackTargets(slot)) list.push({ slot, target });
+    }
+    return list;
+  }
+
   return {
     human: false,
     preset,
@@ -199,12 +210,19 @@ export function makeBot(difficultyKey = 'normal', rng) {
     act(duel, playerIndex) {
       const player = duel.players[playerIndex];
       if (duel.phase === 'main') {
+        // The Apprentice sometimes loses the thread and ends the turn early.
+        if (preset.key === 'easy' && roll() < 0.22) return { type: 'phase' };
         const action = mainAction(duel, player);
         if (action) return action;
         return { type: 'phase' };
       }
       if (duel.phase === 'battle') {
         const attack = bestAttack(duel, player);
+        // The Apprentice often swings at whatever it can reach, even a losing battle.
+        if (preset.key === 'easy' && roll() < 0.45) {
+          const options = allAttacks(duel, player);
+          if (options.length > 0) return { type: 'attack', ...options[Math.floor(roll() * options.length)] };
+        }
         if (!attack) return { type: 'phase' };
         if (blunder(preset.blunder) && attack.score < 600) return { type: 'phase' };
         return { type: 'attack', slot: attack.slot, target: attack.target };
@@ -227,7 +245,9 @@ export function makeBot(difficultyKey = 'normal', rng) {
       if (context.type === 'attack') {
         const attacker = duel.battle ? duel.findByUid(duel.battle.attackerUid) : null;
         const damage = attacker ? incomingDamage(duel, attacker) : 0;
-        const serious = damage >= 1200 || (attacker && damage >= player.lp / 2);
+        const serious = damage >= (preset.key === 'master' ? 800 : 1200) || (attacker && damage >= player.lp / 2);
+        // The Apprentice fires its Traps at random moments.
+        if (preset.key === 'easy' && options.length > 0 && roll() < 0.5) return withTarget(options[Math.floor(roll() * options.length)]);
         const veil = pickOption((option) => option.name === 'Mirror Veil');
         if (veil && (serious || !preset.holdsTraps || blunder(0.7))) return withTarget(veil);
         const reprisal = pickOption((option) => option.name === 'Hollow Reprisal');
