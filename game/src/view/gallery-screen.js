@@ -26,8 +26,8 @@ export class GalleryScreen {
     this.pinned = null;
     this.hoverKey = null;
     this.hits = [];
-    this.backRect = { x: VIEW.width / 2 - 80, y: 668, w: 160, h: 36 };
-    this.filterRects = FILTERS.map((f, i) => ({ key: f.key, x: 24 + i * 118, y: 58, w: 108, h: 26 }));
+    this.backRect = { x: VIEW.width - 128, y: 76, w: 100, h: 24 };
+    this.filterRects = FILTERS.map((f, i) => ({ key: f.key, x: 24 + i * 118, y: 76, w: 108, h: 24 }));
   }
 
   cards() {
@@ -84,12 +84,12 @@ export class GalleryScreen {
     ctx.fillStyle = alpha('#020106', 0.58);
     ctx.fillRect(0, 0, w, h);
 
-    glow(ctx, w / 2, 40, 200, '#e8b95c', 0.25);
-    text(ctx, 'THE CARD GALLERY', w / 2, 42, {
+    glow(ctx, w / 2, 34, 200, '#e8b95c', 0.25);
+    text(ctx, 'THE CARD GALLERY', w / 2, 36, {
       font: `700 26px ${FONT.display}`, fill: '#ffe8b0', align: 'center', letterSpacing: 6,
     });
     const count = this.cards().length;
-    text(ctx, `${count} of ${Object.keys(CARDS).length} cards · every illustration is drawn by code, no two alike`, w / 2, 552 - 490, {
+    text(ctx, `${count} of ${Object.keys(CARDS).length} cards · every illustration is drawn by code, no two alike`, w / 2, 60, {
       font: `italic 11px ${FONT.card}`, fill: alpha('#c8b8d8', 0.75), align: 'center',
     });
 
@@ -108,17 +108,17 @@ export class GalleryScreen {
       });
     }
 
-    // The grid: ten columns, four rows, all cards on one page.
-    const cw = 92;
-    const ch = 129;
-    const gap = 6;
-    const startX = (w - (10 * cw + 9 * gap)) / 2;
-    const startY = 98;
+    // The grid: eight columns, five rows, all cards on one page beside the preview pane.
+    const cw = 80;
+    const ch = 112;
+    const gap = 5;
+    const startX = 28;
+    const startY = 112;
     this.hits = [];
     const list = this.cards();
     list.forEach((card, i) => {
-      const col = i % 10;
-      const row = Math.floor(i / 10);
+      const col = i % 8;
+      const row = Math.floor(i / 8);
       const x = startX + col * (cw + gap);
       const y = startY + row * (ch + gap);
       const hovered = this.hover === card.id || this.pinned === card.id;
@@ -129,10 +129,10 @@ export class GalleryScreen {
     // The large preview of the hovered or pinned card.
     const previewId = this.pinned ?? this.hover;
     if (previewId) {
-      const pw = 250;
-      const ph = 350;
-      const px = w - pw - 40;
-      const py = 150;
+      const pw = 260;
+      const ph = 364;
+      const px = 770;
+      const py = 120;
       ctx.save();
       ctx.beginPath();
       ctx.roundRect(px - 12, py - 12, pw + 24, ph + 24, 10);
@@ -147,10 +147,10 @@ export class GalleryScreen {
         font: `600 10px ${FONT.body}`, fill: alpha('#e8c890', 0.9), align: 'center', letterSpacing: 2,
       });
     } else {
-      text(ctx, 'HOVER OR CLICK A CARD', w - 170, 330, {
+      text(ctx, 'HOVER OR CLICK A CARD', 900, 286, {
         font: `600 11px ${FONT.body}`, fill: alpha('#8a7a9a', 0.7), align: 'center', letterSpacing: 2,
       });
-      text(ctx, 'TO SEE IT FULL SIZE', w - 170, 348, {
+      text(ctx, 'TO SEE IT FULL SIZE', 900, 304, {
         font: `600 11px ${FONT.body}`, fill: alpha('#8a7a9a', 0.7), align: 'center', letterSpacing: 2,
       });
     }
