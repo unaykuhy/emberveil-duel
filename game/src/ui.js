@@ -149,7 +149,7 @@ export function button(ctx, rect, label, { hover = false, tone = 'gold', disable
     gold: [PALETTE.gold, PALETTE.goldDeep],
     ember: [PALETTE.ember, PALETTE.emberDeep],
     tide: [PALETTE.tide, PALETTE.tideDeep],
-    quiet: [PALETTE.panelEdge, PALETTE.slate],
+    quiet: [PALETTE.muted, PALETTE.slate],
   };
   const [accent, deep] = accents[tone] ?? accents.gold;
   const { x, y, w, h } = rect;
