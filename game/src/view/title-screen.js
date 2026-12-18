@@ -5,7 +5,7 @@
 import { FONT, PALETTE, VIEW } from '../config.js';
 import { drawArenaHall } from '../art/arena.js';
 import { drawDuelist, DUELISTS } from '../art/characters.js';
-import { alpha, glow, runeRing, sparkle } from '../art/draw.js';
+import { alpha, glow, runeRing, sparkle, vgrad } from '../art/draw.js';
 import { button, inRect, motes, text } from '../ui.js';
 import { loadRecord } from './record.js';
 import { sfx } from '../audio.js';
@@ -66,8 +66,8 @@ export class TitleScreen {
     glow(ctx, w / 2, 190, 180, '#e8b95c', 0.12);
 
     // ---- the two duelists, large, facing each other
-    drawDuelist(ctx, 'kaelen', -34, 176, 340, 560, { pose: 'idle', t: time });
-    drawDuelist(ctx, 'mirelle', w - 306, 176, 340, 560, { pose: 'idle', t: time + 1.1 });
+    drawDuelist(ctx, 'kaelen', 2, 168, 340, 560, { pose: 'idle', t: time });
+    drawDuelist(ctx, 'mirelle', w - 342, 168, 340, 560, { pose: 'idle', t: time + 1.1 });
 
     // ---- the sealed circle behind the logo
     ctx.save();
@@ -120,11 +120,22 @@ export class TitleScreen {
     });
     ctx.restore();
 
-    // ---- the two duelists' name plates
-    for (const [key, x, align] of [['kaelen', 24, 'left'], ['mirelle', w - 24, 'right']]) {
+    // ---- the two duelists' name plates, above their heads so they never cover a face
+    for (const [key, x, align] of [['kaelen', 26, 'left'], ['mirelle', w - 26, 'right']]) {
       const d = DUELISTS[key];
-      text(ctx, d.name.toUpperCase(), x, 300, { font: `700 22px ${FONT.display}`, fill: d.accent, align, letterSpacing: 3 });
-      text(ctx, d.epithet, x, 320, { font: `italic 12px ${FONT.card}`, fill: alpha('#e8dcc0', 0.75), align });
+      const plate = { x: align === 'left' ? x - 12 : x - 176, y: 96, w: 188, h: 52 };
+      ctx.save();
+      ctx.fillStyle = vgrad(ctx, plate.x, plate.y, plate.w, plate.h, [[0, alpha('#0a0618', 0.72)], [1, alpha('#0a0618', 0)]]);
+      ctx.fillRect(plate.x, plate.y, plate.w, plate.h);
+      ctx.strokeStyle = alpha(d.accent, 0.55);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(align === 'left' ? plate.x + 12 : plate.x + plate.w - 12, plate.y + plate.h - 10);
+      ctx.lineTo(align === 'left' ? plate.x + plate.w - 26 : plate.x + 26, plate.y + plate.h - 10);
+      ctx.stroke();
+      ctx.restore();
+      text(ctx, d.name.toUpperCase(), x, 118, { font: `700 24px ${FONT.display}`, fill: d.accent, align, letterSpacing: 3 });
+      text(ctx, d.epithet, x, 138, { font: `italic 12px ${FONT.card}`, fill: alpha('#e8dcc0', 0.8), align });
     }
 
     // ---- the VS seal
