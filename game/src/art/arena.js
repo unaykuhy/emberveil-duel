@@ -184,7 +184,7 @@ export function drawArenaHall(ctx, w, h, t, { mood = 'duel' } = {}) {
 }
 
 /** A zone plate: the empty slot a card is played into, with a faint sigil watermark. */
-export function drawZonePlate(ctx, x, y, w, h, { kind = 'monster', owner = 'player', hover = false, highlight = false, t = 0 } = {}) {
+export function drawZonePlate(ctx, x, y, w, h, { kind = 'monster', owner = 'player', hover = false, highlight = false, t = 0, slot = 0 } = {}) {
   const hue = owner === 'player' ? '#ff9a4c' : '#5ac8e8';
   ctx.save();
   ctx.beginPath();
@@ -203,27 +203,59 @@ export function drawZonePlate(ctx, x, y, w, h, { kind = 'monster', owner = 'play
   ctx.strokeStyle = alpha(hue, highlight ? 0.4 : 0.14);
   ctx.lineWidth = 0.8;
   ctx.stroke();
-  // Watermark: crossed blades for monsters, a rune circle for spells.
-  ctx.globalAlpha = highlight ? 0.4 : 0.18;
-  ctx.strokeStyle = hue;
-  ctx.lineWidth = 1.2;
+  // Watermark: a rotating rune medallion, one per slot so no two plates repeat.
   const cx = x + w / 2;
   const cy = y + h / 2;
-  if (kind === 'monster') {
+  const spin = t * (kind === 'monster' ? 0.12 : -0.09) + slot * 0.7 + (owner === 'player' ? 0 : 0.35);
+  const r = Math.min(w, h) * (kind === 'monster' ? 0.27 : 0.3);
+  ctx.globalAlpha = highlight ? 0.5 : hover ? 0.3 : 0.16;
+  ctx.strokeStyle = hue;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+  ctx.stroke();
+  const ticks = kind === 'monster' ? 8 : 6;
+  for (let i = 0; i < ticks; i += 1) {
+    const a = spin + (i / ticks) * Math.PI * 2;
+    const long = i % 2 === 0;
     ctx.beginPath();
-    ctx.moveTo(cx - w * 0.16, cy + h * 0.12);
-    ctx.lineTo(cx + w * 0.16, cy - h * 0.14);
-    ctx.moveTo(cx + w * 0.16, cy + h * 0.12);
-    ctx.lineTo(cx - w * 0.16, cy - h * 0.14);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.arc(cx, cy, w * 0.16, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(cx, cy, w * 0.1, 0, Math.PI * 2);
+    ctx.moveTo(cx + Math.cos(a) * r * (long ? 0.72 : 0.84), cy + Math.sin(a) * r * (long ? 0.72 : 0.84));
+    ctx.lineTo(cx + Math.cos(a) * r * 1.12, cy + Math.sin(a) * r * 1.12);
     ctx.stroke();
   }
+  // The core glyph: a four-point star for monsters, a diamond for spells.
+  ctx.beginPath();
+  const core = r * 0.42;
+  if (kind === 'monster') {
+    for (let i = 0; i < 8; i += 1) {
+      const a = -spin * 0.6 + (i / 8) * Math.PI * 2;
+      const rr = i % 2 === 0 ? core : core * 0.34;
+      const px = cx + Math.cos(a) * rr;
+      const py = cy + Math.sin(a) * rr;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  } else {
+    const a = -spin * 0.8;
+    for (let i = 0; i < 4; i += 1) {
+      const ang = a + (i / 4) * Math.PI * 2;
+      const px = cx + Math.cos(ang) * core;
+      const py = cy + Math.sin(ang) * core;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+  }
+  ctx.closePath();
+  ctx.stroke();
+  // A satellite dot orbiting the medallion.
+  const oa = spin * 1.6;
+  ctx.beginPath();
+  ctx.arc(cx + Math.cos(oa) * r * 1.3, cy + Math.sin(oa) * r * 1.3, 1.1, 0, Math.PI * 2);
+  ctx.fillStyle = hue;
+  ctx.fill();
   ctx.globalAlpha = 1;
   if (highlight) {
     const pulse = 0.4 + 0.3 * Math.sin(t * 5);

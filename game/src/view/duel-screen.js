@@ -661,19 +661,58 @@ export class DuelScreen {
   drawCharacters(ctx, time) {
     const left = ARENA.charLeft;
     const right = ARENA.charRight;
-    drawDuelist(ctx, 'kaelen', left.x, left.y, left.w, left.h, { pose: this.pose[0], t: time });
-    drawDuelist(ctx, 'mirelle', right.x, right.y, right.w, right.h, { pose: this.pose[1], t: time + 0.9 });
-    // Name plates under each portrait.
-    for (const [key, side, rect] of [['kaelen', 0, left], ['mirelle', 1, right]]) {
+    // A duelist aura: a slow breathing halo in the duelist's own colour, with orbiting
+    // sparks, so each figure lifts off the hall instead of looking pasted on it.
+    for (const [key, rect, phase] of [['kaelen', left, 0], ['mirelle', right, 2.1]]) {
       const d = DUELISTS[key];
       const cx = rect.x + rect.w / 2;
-      text(ctx, d.name.toUpperCase(), cx, rect.y + rect.h + 4, {
+      const cy = rect.y + rect.h * 0.52;
+      const breathe = 0.5 + 0.5 * Math.sin(time * 1.3 + phase);
+      glow(ctx, cx, cy, rect.w * (0.62 + breathe * 0.06), d.accent, 0.16 + breathe * 0.05);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 7; i += 1) {
+        const a = time * (0.25 + i * 0.03) + i * 0.9 + phase;
+        const rx = rect.w * 0.34;
+        const ry = rect.h * 0.3;
+        const px = cx + Math.cos(a) * rx;
+        const py = cy + Math.sin(a) * ry;
+        ctx.globalAlpha = 0.25 + 0.3 * Math.abs(Math.sin(time * 1.4 + i));
+        ctx.fillStyle = d.accent;
+        ctx.beginPath();
+        ctx.arc(px, py, 1.1 + (i % 3) * 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+    drawDuelist(ctx, 'kaelen', left.x, left.y, left.w, left.h, { pose: this.pose[0], t: time });
+    drawDuelist(ctx, 'mirelle', right.x, right.y, right.w, right.h, { pose: this.pose[1], t: time + 0.9 });
+    // Name plates under each portrait, on a dark plaque so they read over any robe.
+    for (const [key, rect] of [['kaelen', left], ['mirelle', right]]) {
+      const d = DUELISTS[key];
+      const cx = rect.x + rect.w / 2;
+      const plaque = { x: cx - 96, y: rect.y + rect.h + 1, w: 192, h: 32 };
+      ctx.save();
+      const g = ctx.createLinearGradient(plaque.x, 0, plaque.x + plaque.w, 0);
+      g.addColorStop(0, alpha('#05030a', 0));
+      g.addColorStop(0.22, alpha('#05030a', 0.72));
+      g.addColorStop(0.78, alpha('#05030a', 0.72));
+      g.addColorStop(1, alpha('#05030a', 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(plaque.x, plaque.y, plaque.w, plaque.h);
+      const line = ctx.createLinearGradient(plaque.x, 0, plaque.x + plaque.w, 0);
+      line.addColorStop(0, alpha(d.accent, 0));
+      line.addColorStop(0.5, alpha(d.accent, 0.55));
+      line.addColorStop(1, alpha(d.accent, 0));
+      ctx.fillStyle = line;
+      ctx.fillRect(plaque.x, plaque.y, plaque.w, 1);
+      ctx.restore();
+      text(ctx, d.name.toUpperCase(), cx, plaque.y + 15, {
         font: `700 17px ${FONT.display}`, fill: d.accent, align: 'center', letterSpacing: 3,
       });
-      text(ctx, d.epithet, cx, rect.y + rect.h + 18, {
-        font: `italic 10px ${FONT.card}`, fill: alpha('#e8dcc0', 0.65), align: 'center',
+      text(ctx, d.epithet, cx, plaque.y + 27, {
+        font: `italic 10px ${FONT.card}`, fill: alpha('#e8dcc0', 0.78), align: 'center',
       });
-      void side;
     }
   }
 
@@ -714,7 +753,7 @@ export class DuelScreen {
       const card = player.monsters[slot];
       const hover = this.hoverZone?.side === side && this.hoverZone?.slot === slot && this.hoverZone?.zone === 'monster';
       const highlight = this.zoneHighlight(side, slot, 'monster');
-      drawZonePlate(ctx, rect.x, rect.y, rect.w, rect.h, { kind: 'monster', owner, hover, highlight, t: time });
+      drawZonePlate(ctx, rect.x, rect.y, rect.w, rect.h, { kind: 'monster', owner, hover, highlight, t: time, slot });
       if (card) this.drawFieldCard(ctx, card, rect, time);
       this.hits.push({ kind: 'mzone', side, slot, zone: 'monster', rect, card });
     }
@@ -723,7 +762,7 @@ export class DuelScreen {
       const card = player.spells[slot];
       const hover = this.hoverZone?.side === side && this.hoverZone?.slot === slot && this.hoverZone?.zone === 'spell';
       const highlight = this.zoneHighlight(side, slot, 'spell');
-      drawZonePlate(ctx, rect.x, rect.y, rect.w, rect.h, { kind: 'spell', owner, hover, highlight, t: time });
+      drawZonePlate(ctx, rect.x, rect.y, rect.w, rect.h, { kind: 'spell', owner, hover, highlight, t: time, slot });
       if (card) this.drawFieldCard(ctx, card, rect, time);
       this.hits.push({ kind: 'szone', side, slot, zone: 'spell', rect, card });
     }
@@ -768,6 +807,16 @@ export class DuelScreen {
     const h = rect.h;
     if (!card.faceUp) drawCardBack(ctx, -w / 2, -h / 2, w, h, time);
     else {
+      // A signature aura in the card's own element colour lifts it off the plate: the
+      // field reads as a row of living creatures, not pasted rectangles.
+      const sigil = SIGILS[cardDef(card.defId).sigil];
+      if (sigil) {
+        glow(ctx, 0, 0, w * 1.1, sigil.color, card.zone === 'monster' ? 0.3 : 0.18);
+      }
+      ctx.save();
+      ctx.shadowColor = alpha('#000000', 0.6);
+      ctx.shadowBlur = w * 0.12;
+      ctx.shadowOffsetY = w * 0.04;
       drawCard(ctx, card.defId, -w / 2, -h / 2, w, h, {
         t: time,
         // The field card shows its live ATK/DEF (buffs included) in the card's own stat
@@ -776,6 +825,7 @@ export class DuelScreen {
           ? { atk: this.duel.effectiveAtk(card), def: this.duel.effectiveDef(card), position: card.position }
           : undefined,
       });
+      ctx.restore();
     }
     ctx.restore();
   }
